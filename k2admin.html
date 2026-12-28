@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <link rel="stylesheet" href="./k2admin.css" />
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Goyda.call admin</title>
+    </head>
+    <body>
+        <header class="header">
+            <div class="Goyda" align="center">Goyda.call admin</div>
+            <div class="ulu">
+                <ul>
+                    <a href="./k2.html" class="ulu1">+Загрузить</a>
+                    <a href="./k2app.html" class="ulu1">+Goyda+</a>
+                    <a href="#" class="ulu1">+Узнать больше</a>
+                    <a href="#" class="ulu1">+Безопасность</a>
+                    <a href="#" class="ulu1">+Задания</a>
+                    <a href="#" class="ulu1">+Поддержка</a>
+                    <a href="#" class="ulu1">+Блог</a>
+                    <a href="#" class="ulu1">+Разработчикам</a>
+                    <a href="#" class="ulu1">+Карьера</a>
+                </ul>
+            </div>
+            <div class="nothing1"></div>
+        </header>
+
+        <section class="bigblock1">
+            <div class="cont1">
+                <h1>Админ панель</h1>
+                <p>Доступ ко всему сайту</p>
+                <button class="btn1" id="showForm">Создать изменение</button>
+            </div>
+
+            <form id="form" hidden>
+                <div>
+                    <label for="title">Заголовок</label><br>
+                    <input id="title" type="text" placeholder="Внесите изменения" />
+                </div>
+                <div style="margin-top:10px;">
+                    <label for="text">Описание</label><br>
+                    <textarea id="text" placeholder="Внесите описание"></textarea>
+                </div>
+                <div style="margin-top:10px;">
+                    <label for="img1">IMG1</label><br>
+                    <input class="img-input" id="img1" type="file" accept="image/*"/>
+                </div>
+                <div class="row" style="margin-top:10px; display:flex; gap:10px;">
+                    <button class="btn" type="submit">Сохранить</button>
+                    <button class="btn secondary" type="button" id="cancel">Отмена</button>
+                </div>
+            </form>
+
+            <div class="admin-list" id="list"></div>
+        </section>
+
+        <script>
+            var KEY = "cases";
+            var memory = null;
+
+            function seedCases() {
+                return [
+                    {id: "1", title: "Запись 1", text: "ki1", images: []},
+                    {id: "2", title: "Запись 2", text: "ki2", images: []},
+                    {id: "3", title: "Запись 3", text: "ki3", images: []},
+                    {id: "4", title: "Запись 4", text: "ki4", images: []}
+                ];
+            }
+
+            function getCases() {
+                try {
+                    var raw = localStorage.getItem(KEY);
+                    if (!raw) {
+                        var list = seedCases();
+                        localStorage.setItem(KEY, JSON.stringify(list));
+                        return list;
+                    }
+                    return JSON.parse(raw);
+                } catch (e) {
+                    return memory || seedCases();
+                }
+            }
+
+            function saveCases(list) {
+                memory = list;
+                try {
+                    localStorage.setItem(KEY, JSON.stringify(list));
+                } catch (e) {}
+            }
+
+            var form = document.getElementById("form");
+            var listBox = document.getElementById("list");
+
+            document.getElementById("showForm").addEventListener("click", function() {
+                form.hidden = false;
+                document.getElementById("title").focus();
+            });
+
+            document.getElementById("cancel").addEventListener("click", function() {
+                form.hidden = true;
+                form.reset();
+            });
+
+            function renderList() {
+                var list = getCases();
+                if (!list.length) {
+                    listBox.innerHTML = "<p>I dont have a case.</p>";
+                    return;
+                }
+                listBox.innerHTML = list.map(function(c) {
+                    return '<div class="admin-item">' +
+                        '<div class="admin-info">' +
+                            '<b class="admin-title">' + c.title + '</b>' +
+                            '<span class="muted">' + (c.text || "") + '</span>' +
+                        '</div>' +
+                        '<div class="admin-actions">' +
+                            '<a class="btn secondary" href="project.html?id=' + c.id + '">Open</a>' +
+                            '<button class="btn secondary delete-btn" data-id="' + c.id + '">Delete</button>' +
+                        '</div>' +
+                    '</div>';
+                }).join("");
+            }
+
+            listBox.addEventListener("click", function(e) {
+                var btn = e.target.closest("button[data-id]");
+                if (!btn) return;
+                var id = btn.getAttribute("data-id");
+                var list = getCases().filter(function(c) {
+                    return String(c.id) !== String(id);
+                });
+                saveCases(list);
+                renderList();
+            });
+
+            function readImage(file) {
+                return new Promise(function(resolve) {
+                    var reader = new FileReader();
+                    reader.onload = function() {
+                        var img = new Image();
+                        img.onload = function() {
+                            var max = 1000;
+                            var w = img.width;
+                            var h = img.height;
+                            if (w > max) {
+                                h = Math.round(h * max / w);
+                                w = max;
+                            }
+                            var canvas = document.createElement('canvas');
+                            canvas.width = w;
+                            canvas.height = h;
+                            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                            resolve(canvas.toDataURL('image/jpeg', 0.7));
+                        };
+                        img.src = reader.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            form.addEventListener("submit", function(e) {
+                e.preventDefault();
+
+                var title = document.getElementById("title").value.trim();
+                var text = document.getElementById("text").value.trim();
+                if (!title) return;
+
+                var inputs = document.querySelectorAll('.img-input');
+                var files = [];
+                for (var i = 0; i < inputs.length; i++) {
+                    if (inputs[i].files[0]) files.push(inputs[i].files[0]);
+                }
+
+                Promise.all(files.map(readImage)).then(function(images) {
+                    var list = getCases();
+                    list.unshift({
+                        id: String(Date.now()),
+                        title: title,
+                        text: text,
+                        images: images
+                    });
+                    saveCases(list);
+
+                    form.reset();
+                    form.hidden = true;
+                    renderList();
+                });
+            });
+
+            renderList();
+        </script>
+    </body>
+</html>
